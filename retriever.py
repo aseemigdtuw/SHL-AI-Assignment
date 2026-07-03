@@ -1,46 +1,43 @@
 import json
-from sentence_transformers import SentenceTransformer
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-# Load embedding model
-model = SentenceTransformer("all-MiniLM-L6-v2")
-
-# Load catalog
 with open("catalog.json", "r", encoding="utf-8") as f:
     catalog = json.load(f)
 
 print(f"Loaded {len(catalog)} assessments")
 
-# Prepare searchable documents
 documents = []
 
 for item in catalog:
-    text = " ".join([
-        item.get("name", ""),
-        item.get("description", ""),
-        " ".join(item.get("keys", [])),
-        " ".join(item.get("job_levels", [])),
-        " ".join(item.get("languages", []))
-    ])
-    documents.append(text)
+    documents.append(
+        " ".join([
+            item.get("name", ""),
+            item.get("description", ""),
+            " ".join(item.get("keys", [])),
+            " ".join(item.get("job_levels", [])),
+            " ".join(item.get("languages", []))
+        ])
+    )
 
-# Create embeddings once during startup
-embeddings = model.encode(documents)
+vectorizer = TfidfVectorizer(stop_words="english")
+
+document_vectors = vectorizer.fit_transform(documents)
 
 
 def retrieve_assessments(query, top_k=5):
-    query_embedding = model.encode([query])
+    query_vector = vectorizer.transform([query])
 
     similarities = cosine_similarity(
-        query_embedding,
-        embeddings
+        query_vector,
+        document_vectors
     )[0]
 
-    ranked_indices = similarities.argsort()[::-1][:top_k]
+    ranked = similarities.argsort()[::-1][:top_k]
 
     recommendations = []
 
-    for idx in ranked_indices:
+    for idx in ranked:
         item = catalog[idx]
 
         recommendations.append({
